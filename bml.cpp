@@ -3,9 +3,64 @@
 #include <fstream>
 #include <stack>
 #include <cstdio>
+#include <cstring>
+#include <algorithm>
 
 #include "port.h"
 #include "bml.h"
+
+// The Pandory build uses Linaro GCC 6.3 (C++14, no std::string_view). This is the few calls this file makes on
+// std::string_view, with the same meaning.
+namespace {
+struct bml_view
+{
+    const char *p;
+    size_t n;
+
+    bml_view() : p(""), n(0) {}
+    bml_view(const char *s) : p(s), n(strlen(s)) {}
+    bml_view(const std::string &s) : p(s.data()), n(s.size()) {}
+
+    size_t length() const { return n; }
+    bool empty() const { return n == 0; }
+    char operator[](size_t i) const { return p[i]; }
+    char front() const { return p[0]; }
+    char back() const { return p[n - 1]; }
+    void remove_prefix(size_t k) { p += k; n -= k; }
+    void remove_suffix(size_t k) { n -= k; }
+    bml_view substr(size_t pos, size_t len = std::string::npos) const
+    {
+        bml_view v;
+        v.p = p + pos;
+        v.n = std::min(len, n - pos);
+        return v;
+    }
+    size_t find(const char *s) const
+    {
+        const size_t m = strlen(s);
+        for (size_t i = 0; m <= n && i <= n - m; i++)
+            if (memcmp(p + i, s, m) == 0)
+                return i;
+        return std::string::npos;
+    }
+    static bool in(const char *set, char c) { return c != 0 && strchr(set, c) != nullptr; }
+    size_t find_first_of(const char *set) const
+    {
+        for (size_t i = 0; i < n; i++)
+            if (in(set, p[i]))
+                return i;
+        return std::string::npos;
+    }
+    size_t find_first_not_of(const char *set) const
+    {
+        for (size_t i = 0; i < n; i++)
+            if (!in(set, p[i]))
+                return i;
+        return std::string::npos;
+    }
+    operator std::string() const { return std::string(p, n); }
+};
+} // namespace
 
 bml_node::bml_node()
 {
@@ -13,7 +68,7 @@ bml_node::bml_node()
     depth = -1;
 }
 
-static inline bool starts_with(const std::string_view &s, const std::string_view &prefix)
+static inline bool starts_with(const bml_view &s, const bml_view &prefix)
 {
     if (s.length() < prefix.length())
         return false;
@@ -54,7 +109,7 @@ static inline bool bml_valid(char c)
     return (isalnum(c) || c == '-');
 }
 
-static std::string trim(std::string_view sv)
+static std::string trim(bml_view sv)
 {
     while (!sv.empty() && isblank(sv.front()))
         sv.remove_prefix(1);
@@ -63,7 +118,7 @@ static std::string trim(std::string_view sv)
     return std::string(sv);
 }
 
-static std::string trim_comments(std::string_view sv)
+static std::string trim_comments(bml_view sv)
 {
     auto comment_location = sv.find("//");
     if (comment_location != std::string::npos)
@@ -73,20 +128,20 @@ static std::string trim_comments(std::string_view sv)
     return std::string(sv);
 }
 
-static inline int bml_read_depth(const std::string_view &str)
+static inline int bml_read_depth(const bml_view &str)
 {
     auto depth = str.find_first_not_of("\t ");
     return depth == std::string::npos ? -1 : static_cast<int>(depth);
 }
 
-static void bml_parse_depth(bml_node &node, std::string_view &line)
+static void bml_parse_depth(bml_node &node, bml_view &line)
 {
     auto depth = bml_read_depth(line);
     line.remove_prefix(depth);
     node.depth = depth;
 }
 
-static void bml_parse_name(bml_node &node, std::string_view &line)
+static void bml_parse_name(bml_node &node, bml_view &line)
 {
     int len;
     for (len = 0; len < line.length() && bml_valid(line[len]); len++) {};
@@ -95,7 +150,7 @@ static void bml_parse_name(bml_node &node, std::string_view &line)
     line.remove_prefix(len);
 }
 
-static void bml_parse_data(bml_node &node, std::string_view &line)
+static void bml_parse_data(bml_node &node, bml_view &line)
 {
     if (!line.length()) {
         return;
@@ -139,7 +194,7 @@ static std::string bml_read_line(std::ifstream &fd)
     return {};
 }
 
-static void bml_parse_attr(bml_node &node, std::string_view &line)
+static void bml_parse_attr(bml_node &node, bml_view &line)
 {
     while (!line.empty())
     {
@@ -231,7 +286,7 @@ void bml_node::parse(std::ifstream &fd)
     {
         bml_node new_node;
         std::string line = bml_read_line(fd);
-        std::string_view sv(line);
+        bml_view sv(line);
         if (line.empty())
             return;
 

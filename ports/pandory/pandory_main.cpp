@@ -445,10 +445,21 @@ void InitAudio() {
     want.channels = 2;
     want.samples = kAudioFrames;
     want.callback = AudioCallback;
-    g_au.dev = SDL_OpenAudioDevice(nullptr, 0, &want, &g_au.have,
-                                   SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
+    // The card can be busy for a moment (a launcher that just stopped another emulator): retry, then try SDL's
+    // default device. Every failure is logged. (Never an empty AUDIODEV: unsetenv, not setenv "".)
+    for (int attempt = 1; attempt <= 6 && !g_au.dev; attempt++) {
+        if (attempt == 4) {
+            unsetenv("AUDIODEV");
+            fprintf(stderr, "audio: AUDIODEV unset, trying SDL's default device\n");
+        }
+        g_au.dev = SDL_OpenAudioDevice(nullptr, 0, &want, &g_au.have, SDL_AUDIO_ALLOW_FREQUENCY_CHANGE);
+        if (!g_au.dev) {
+            fprintf(stderr, "audio: open attempt %d failed: %s\n", attempt, SDL_GetError());
+            SDL_Delay(250);
+        }
+    }
     if (!g_au.dev) {
-        fprintf(stderr, "Audio: %s\n", SDL_GetError());
+        fprintf(stderr, "audio: no sound (the game runs silently)\n");
         return;
     }
     fprintf(stderr, "audio: opened, device %d Hz, %d channels, %d frames a buffer (%s), volume %d of 10\n", g_au.have.freq,
@@ -926,6 +937,16 @@ int main(int argc, char **argv) {
     while (running && !g_quit) {
         frame_no++;
 #ifdef PANDORY_TEST
+        {
+            static int last_screen = -1;
+            if ((int)g_menu.screen != last_screen) {
+                last_screen = g_menu.screen;
+                fprintf(stderr, "test: frame %u screen %s\n", frame_no,
+                        g_menu.screen == PLAYING ? "playing" : g_menu.screen == MENU ? "menu" : "games");
+            }
+        }
+#endif
+#ifdef PANDORY_TEST
         for (const char *p = test_keys; p && *p;) {
             unsigned at = 0;
             int down = 0;
@@ -1039,7 +1060,12 @@ int main(int argc, char **argv) {
                     case SELECT: select_frames = 8; close = true; break;
                     case RESET: retro_reset(); close = true; break;
                     case OTHER: StoreSaves(); OpenGameList(); break;
-                    case QUIT: running = false; break;
+                    case QUIT:
+#ifdef PANDORY_TEST
+                        fprintf(stderr, "test: quit item chosen at frame %u\n", frame_no);
+#endif
+                        running = false;
+                        break;
                     default: break;
                     }
                 }

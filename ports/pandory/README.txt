@@ -39,4 +39,4 @@ FILES IT MAKES
 
 Not supported: more than two players, mouse and light gun games, BS-X or Sufami Turbo BIOS carts (untested).
 
-Built with GCC 13.3 (static libstdc++), against SDL 2.0.7. Snes9x licence: non-commercial use only, see LICENSE.txt.
+Built with Linaro GCC 6.3.1 (static libstdc++), against SDL 2.0.7. Snes9x licence: non-commercial use only, see LICENSE.txt.

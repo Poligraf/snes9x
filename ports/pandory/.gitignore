@@ -1,0 +1,10 @@
+build/
+build-test/
+build-pgo/
+build-one/
+build-test-one/
+build-pgo-one/
+*.log
+controls.ini
+snes9x.ini
+saves/

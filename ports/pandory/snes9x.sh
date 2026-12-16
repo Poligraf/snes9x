@@ -26,6 +26,17 @@ LOG="${GAME_DIR}/snes9x.log"
 [ -e "${GAME_DIR}/nodrawthread" ] && export S9X_DRAW_THREAD=0
 echo "governor: $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)" > "$LOG"
 echo "stack limit: $(ulimit -s), $(grep -E 'MemFree' /proc/meminfo 2>/dev/null)" >> "$LOG"
+# Sound (the device's own setup first, then the card the stock system plays on: SDL's "default" can be busy; see
+# the README). The emulator also retries and falls back itself; the audio: line says what it was given.
+[ -x /usr/bin/av_config_hp.sh ] && /usr/bin/av_config_hp.sh --set-playback internal >/dev/null 2>&1
+amixer cset name='Playback Path' 'HP' >/dev/null 2>&1
+AUDIODEV=internal; export AUDIODEV
+HOLD=""
+for P in $(fuser /dev/snd/pcmC*p 2>/dev/null); do # BusyBox fuser: no -v
+    case "$P" in *[!0-9]*) continue;; esac
+    HOLD="$HOLD $P($(cat /proc/$P/comm 2>/dev/null))"
+done
+echo "audio: /tmp/alsa_device.cfg = $(cat /tmp/alsa_device.cfg 2>/dev/null), AUDIODEV=$AUDIODEV, card held by:${HOLD:- nobody}" >> "$LOG"
 echo "volume: mixer at $(amixer cget name='Master Playback Volume' 2>/dev/null | sed -n 's/.*: values=//p')" >> "$LOG"
 if [ -n "$GAME_ROM" ]; then set -- "$GAME_ROM"; fi
 HOME="$GAME_DIR" \

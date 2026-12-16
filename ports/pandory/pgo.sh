@@ -1,10 +1,10 @@
 #!/bin/sh
 # Profile-guided build: instrument the core, run ROMs under qemu-arm, rebuild with the counts. Output: build-pgo/snes9x
-# usage: sh pgo.sh <pandorydx-toolchain> <cxxrt> <SDL-2.0.7/include> <folder of .sfc files to train with> [frames each]
+# usage: sh pgo.sh <pandorydx-toolchain> <SDL-2.0.7/include> <folder of .sfc files to train with> [frames each]
 set -e
 cd "$(dirname "$0")"
-SDK=$1; CXXRT=$2; SDL_INC=$3; ROMS=$(cd "$4" && pwd); FRAMES=${5:-300}
-M="make -j$(nproc) PGO=gen TEST=1 SDK=$SDK CXXRT=$CXXRT SDL_INC=$SDL_INC"
+SDK=$1; SDL_INC=$2; ROMS=$(cd "$3" && pwd); FRAMES=${4:-300}
+M="make -j$(nproc) PGO=gen TEST=1 SDK=$SDK SDL_INC=$SDL_INC"
 rm -rf build-pgo; $M
 BIN=$(pwd)/build-pgo/snes9x
 W=$(mktemp -d); mkdir "$W/sysroot"; ln -s "$SDK/libraries_from_pandoradx" "$W/sysroot/lib"
@@ -17,4 +17,4 @@ find "$ROMS" -name '*.sfc' | sort | W="$W" BIN="$BIN" SDK="$SDK" FRAMES="$FRAMES
 echo "trained: $(wc -l < "$W/ok") ok, $(cat "$W/failed" 2>/dev/null | wc -l) failed"; cat "$W/failed" 2>/dev/null || true
 rm -rf "$W"
 find build-pgo -name '*.o' -delete; rm -f build-pgo/snes9x build-pgo/snes9x.unstripped
-make -j"$(nproc)" PGO=use SDK="$SDK" CXXRT="$CXXRT" SDL_INC="$SDL_INC"
+make -j"$(nproc)" PGO=use SDK="$SDK" SDL_INC="$SDL_INC"

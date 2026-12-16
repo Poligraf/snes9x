@@ -1565,6 +1565,9 @@ int S9xUnfreezeFromStream (STREAM stream)
 		UnfreezeStructFromCopy(&dma_snap, SnapDMA, COUNT(SnapDMA), local_dma, version);
 
 		if (local_vram)
+#ifdef PANDORY_DRAW_THREAD
+			S9xDrawSync();
+#endif
 			memcpy(Memory.VRAM, local_vram, 0x10000);
 
 		if (local_ram)

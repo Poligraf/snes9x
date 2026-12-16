@@ -237,6 +237,10 @@ extern SnesModel	M2SNES;
 #define MAX_5A22_VERSION	0x02
 
 void S9xUpdateScreen (void);
+#ifdef PANDORY_DRAW_THREAD
+#include "ports/pandory/drawsync.h"
+#endif
+
 static inline void FLUSH_REDRAW (void)
 {
 	if (IPPU.PreviousLine != IPPU.CurrentLine)
@@ -371,6 +375,9 @@ static inline void REGISTER_2104 (uint8 Byte)
 
 static inline void REGISTER_2118 (uint8 Byte)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync(); // VRAM and the tile cache are shared with the drawing thread
+#endif
 	CHECK_INBLANK();
 
 	uint32	address;
@@ -408,6 +415,9 @@ static inline void REGISTER_2118 (uint8 Byte)
 
 static inline void REGISTER_2118_tile (uint8 Byte)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync(); // VRAM and the tile cache are shared with the drawing thread
+#endif
 	CHECK_INBLANK();
 
 	uint32 rem = PPU.VMA.Address & PPU.VMA.Mask1;
@@ -433,6 +443,9 @@ static inline void REGISTER_2118_tile (uint8 Byte)
 
 static inline void REGISTER_2118_linear (uint8 Byte)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync(); // VRAM and the tile cache are shared with the drawing thread
+#endif
 	CHECK_INBLANK();
 
 	uint32	address;
@@ -479,6 +492,9 @@ static inline void REGISTER_2118_linear (uint8 Byte)
 
 static inline void REGISTER_2119 (uint8 Byte)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync(); // VRAM and the tile cache are shared with the drawing thread
+#endif
 	CHECK_INBLANK();
 	uint32	address;
 
@@ -515,6 +531,9 @@ static inline void REGISTER_2119 (uint8 Byte)
 
 static inline void REGISTER_2119_tile (uint8 Byte)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync(); // VRAM and the tile cache are shared with the drawing thread
+#endif
 	CHECK_INBLANK();
 
 	uint32 rem = PPU.VMA.Address & PPU.VMA.Mask1;
@@ -540,6 +559,9 @@ static inline void REGISTER_2119_tile (uint8 Byte)
 
 static inline void REGISTER_2119_linear (uint8 Byte)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync(); // VRAM and the tile cache are shared with the drawing thread
+#endif
 	CHECK_INBLANK();
 
 	uint32	address;

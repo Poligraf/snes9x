@@ -1732,6 +1732,9 @@ uint8 S9xGetCPU (uint16 Address)
 
 void S9xResetPPU (void)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync();
+#endif
 	S9xSoftResetPPU();
 	S9xControlsReset();
 	PPU.M7HOFS = 0;
@@ -1755,6 +1758,9 @@ void S9xResetPPUFast (void)
 
 void S9xSoftResetPPU (void)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync();
+#endif
 	S9xControlsSoftReset();
 
 	PPU.VMA.High = 0;

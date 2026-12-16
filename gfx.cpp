@@ -22,7 +22,17 @@ void S9xComputeClipWindows (void);
 
 void (*S9xCustomDisplayString) (const char *, int, int, bool, int) = NULL;
 
+#ifdef PANDORY_DRAW_THREAD
+#include "ports/pandory/drawstate.h"
+static uint32 ObjGeneration = 1; // bumped when the sprite lists are rebuilt
+#else
+#define DREG(address) Memory.FillRAM[address]
+#endif
+
 static void SetupOBJ (void);
+#ifdef PANDORY_DRAW_THREAD
+static void PostDraw (bool8);
+#endif
 static void DrawOBJS (int);
 static void DisplayTime (void);
 static void DisplayFrameRate (void);
@@ -103,6 +113,9 @@ bool8 S9xGraphicsInit (void)
 
 void S9xGraphicsDeinit (void)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync();
+#endif
 	if (GFX.ZERO)       { free(GFX.ZERO);       GFX.ZERO       = NULL; }
 	if (GFX.SubScreen)  { free(GFX.SubScreen);  GFX.SubScreen  = NULL; }
 	if (GFX.ZBuffer)    { free(GFX.ZBuffer);    GFX.ZBuffer    = NULL; }
@@ -145,6 +158,9 @@ void S9xGraphicsScreenResize (void)
 
 void S9xBuildDirectColourMaps (void)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync();
+#endif
 	IPPU.XB = mul_brightness[PPU.Brightness];
 
 	for (uint32 p = 0; p < 8; p++)
@@ -154,6 +170,9 @@ void S9xBuildDirectColourMaps (void)
 
 void S9xStartScreenRefresh (void)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync();
+#endif
 	if (GFX.DoInterlace)
 		GFX.DoInterlace--;
 
@@ -198,6 +217,9 @@ void S9xEndScreenRefresh (void)
 	if (IPPU.RenderThisFrame)
 	{
 		FLUSH_REDRAW();
+#ifdef PANDORY_DRAW_THREAD
+		S9xDrawSync(); // the picture must be complete before it is used
+#endif
 
 		if (GFX.DoInterlace && S9xInterlaceField() == 0)
 		{
@@ -310,6 +332,13 @@ void RenderLine (uint8 C)
 	}
 }
 
+#ifdef PANDORY_DRAW_THREAD // the drawing code works from the job's copies
+#define PPU  g_draw.ppu
+#define IPPU g_draw.ippu
+#define GFX  g_draw.gfx
+#define S9xInterlaceField() ((DREG(0x213f) & 0x80) >> 7)
+#endif
+
 static inline void RenderScreen (bool8 sub)
 {
 	uint8	BGActive;
@@ -322,7 +351,7 @@ static inline void RenderScreen (bool8 sub)
 			GFX.S += GFX.RealPPL;
 		GFX.DB = GFX.ZBuffer;
 		GFX.Clip = IPPU.Clip[0];
-		BGActive = Memory.FillRAM[0x212c] & ~Settings.BG_Forced;
+		BGActive = DREG(0x212c) & ~Settings.BG_Forced;
 		D = 32;
 	}
 	else
@@ -330,15 +359,15 @@ static inline void RenderScreen (bool8 sub)
 		GFX.S = GFX.SubScreen;
 		GFX.DB = GFX.SubZBuffer;
 		GFX.Clip = IPPU.Clip[1];
-		BGActive = Memory.FillRAM[0x212d] & ~Settings.BG_Forced;
-		D = (Memory.FillRAM[0x2130] & 2) << 4; // 'do math' depth flag
+		BGActive = DREG(0x212d) & ~Settings.BG_Forced;
+		D = (DREG(0x2130) & 2) << 4; // 'do math' depth flag
 	}
 
 	if (BGActive & 0x10)
 	{
 		BG.TileAddress = PPU.OBJNameBase;
 		BG.NameSelect = PPU.OBJNameSelect;
-		BG.EnableMath = !sub && (Memory.FillRAM[0x2131] & 0x10);
+		BG.EnableMath = !sub && (DREG(0x2131) & 0x10);
 		BG.StartPalette = 128;
 		S9xSelectTileConverter(4, FALSE, sub, FALSE);
 		S9xSelectTileRenderers(PPU.BGMode, sub, TRUE);
@@ -352,7 +381,7 @@ static inline void RenderScreen (bool8 sub)
 		if (BGActive & (1 << n)) \
 		{ \
 			BG.StartPalette = pal; \
-			BG.EnableMath = !sub && (Memory.FillRAM[0x2131] & (1 << n)); \
+			BG.EnableMath = !sub && (DREG(0x2131) & (1 << n)); \
 			BG.TileSizeH = (!hires && PPU.BG[n].BGSize) ? 16 : 8; \
 			BG.TileSizeV = (PPU.BG[n].BGSize) ? 16 : 8; \
 			S9xSelectTileConverter(depth, hires, sub, PPU.BGMosaic[n]); \
@@ -418,13 +447,13 @@ static inline void RenderScreen (bool8 sub)
 		case 7:
 			if (BGActive & 0x01)
 			{
-				BG.EnableMath = !sub && (Memory.FillRAM[0x2131] & 1);
+				BG.EnableMath = !sub && (DREG(0x2131) & 1);
 				DrawBackgroundMode7(0, GFX.DrawMode7BG1Math, GFX.DrawMode7BG1Nomath, D);
 			}
 
-			if ((Memory.FillRAM[0x2133] & 0x40) && (BGActive & 0x02))
+			if ((DREG(0x2133) & 0x40) && (BGActive & 0x02))
 			{
-				BG.EnableMath = !sub && (Memory.FillRAM[0x2131] & 2);
+				BG.EnableMath = !sub && (DREG(0x2131) & 2);
 				DrawBackgroundMode7(1, GFX.DrawMode7BG2Math, GFX.DrawMode7BG2Nomath, D);
 			}
 
@@ -433,10 +462,85 @@ static inline void RenderScreen (bool8 sub)
 
 	#undef DO_BG
 
-	BG.EnableMath = !sub && (Memory.FillRAM[0x2131] & 0x20);
+	BG.EnableMath = !sub && (DREG(0x2131) & 0x20);
 
 	DrawBackdrop();
 }
+
+#ifdef PANDORY_DRAW_THREAD
+#undef PPU
+#undef IPPU
+#undef GFX
+#undef S9xInterlaceField
+#endif
+
+#ifdef PANDORY_DRAW_THREAD
+static void PostDraw (bool8 sub)
+{
+	SDrawJob	*job = S9xDrawSlot();
+
+	job->ppu = PPU;
+	memcpy(job->ippu.Clip, IPPU.Clip, sizeof(job->ippu.Clip));
+	memcpy(job->ippu.TileCache, IPPU.TileCache, sizeof(job->ippu.TileCache));
+	memcpy(job->ippu.TileCached, IPPU.TileCached, sizeof(job->ippu.TileCached));
+	job->ippu.DoubleWidthPixels = IPPU.DoubleWidthPixels;
+	job->ippu.DoubleHeightPixels = IPPU.DoubleHeightPixels;
+	job->ippu.Interlace = IPPU.Interlace;
+	job->ippu.PseudoHires = IPPU.PseudoHires;
+	job->ippu.MaxBrightness = IPPU.MaxBrightness;
+	job->ippu.XB = IPPU.XB;
+	memcpy(job->ippu.ScreenColors, IPPU.ScreenColors, sizeof(job->ippu.ScreenColors));
+	memcpy(job->regs, &Memory.FillRAM[0x2100], sizeof(job->regs));
+	job->Screen = GFX.Screen;
+	job->SubScreen = GFX.SubScreen;
+	job->ZERO = GFX.ZERO;
+	job->ZBuffer = GFX.ZBuffer;
+	job->SubZBuffer = GFX.SubZBuffer;
+	job->PPL = GFX.PPL;
+	job->LinesPerTile = GFX.LinesPerTile;
+	job->FixedColour = GFX.FixedColour;
+	job->StartY = GFX.StartY;
+	job->EndY = GFX.EndY;
+	job->DoInterlace = GFX.DoInterlace;
+	job->ObjGeneration = ObjGeneration;
+	job->Sub = sub;
+
+	S9xDrawSubmit();
+}
+
+// Runs on the drawing thread (or inline without one).
+void S9xDrawExecute (const SDrawJob &job)
+{
+	static uint32 copied = 0;
+
+	g_draw.ppu = job.ppu;
+	g_draw.ippu = job.ippu;
+	memcpy(g_draw.regs, job.regs, sizeof(g_draw.regs));
+	g_draw.gfx.Screen = job.Screen;
+	g_draw.gfx.SubScreen = job.SubScreen;
+	g_draw.gfx.ZERO = job.ZERO;
+	g_draw.gfx.ZBuffer = job.ZBuffer;
+	g_draw.gfx.SubZBuffer = job.SubZBuffer;
+	g_draw.gfx.PPL = job.PPL;
+	g_draw.gfx.LinesPerTile = job.LinesPerTile;
+	g_draw.gfx.FixedColour = job.FixedColour;
+	g_draw.gfx.StartY = job.StartY;
+	g_draw.gfx.EndY = job.EndY;
+	g_draw.gfx.DoInterlace = job.DoInterlace;
+	if (copied != job.ObjGeneration) // SetupOBJ waits for us before it changes these
+	{
+		copied = job.ObjGeneration;
+		memcpy(g_draw.gfx.OBJWidths, GFX.OBJWidths, sizeof(GFX.OBJWidths));
+		memcpy(g_draw.gfx.OBJVisibleTiles, GFX.OBJVisibleTiles, sizeof(GFX.OBJVisibleTiles));
+		memcpy(g_draw.gfx.OBJLines, GFX.OBJLines, sizeof(GFX.OBJLines));
+	}
+
+	if (job.Sub)
+		RenderScreen(TRUE);
+
+	RenderScreen(FALSE);
+}
+#endif
 
 void S9xUpdateScreen (void)
 {
@@ -464,6 +568,9 @@ void S9xUpdateScreen (void)
 		if (!IPPU.DoubleWidthPixels && (PPU.BGMode == 5 || PPU.BGMode == 6 || IPPU.PseudoHires))
 		{
 			// Have to back out of the regular speed hack
+#ifdef PANDORY_DRAW_THREAD
+			S9xDrawSync();
+#endif
 			for (uint32 y = 0; y < GFX.StartY; y++)
 			{
 				uint16	*p = GFX.Screen + y * GFX.PPL + 255;
@@ -479,6 +586,9 @@ void S9xUpdateScreen (void)
 
 		if (!IPPU.DoubleHeightPixels && IPPU.Interlace && (PPU.BGMode == 5 || PPU.BGMode == 6))
 		{
+#ifdef PANDORY_DRAW_THREAD
+			S9xDrawSync();
+#endif
 			IPPU.DoubleHeightPixels = TRUE;
 			IPPU.RenderedScreenHeight = PPU.ScreenHeight << 1;
 			GFX.PPL = GFX.RealPPL << 1;
@@ -491,13 +601,19 @@ void S9xUpdateScreen (void)
 		if ((Memory.FillRAM[0x2130] & 0x30) != 0x30 && (Memory.FillRAM[0x2131] & 0x3f))
 			GFX.FixedColour = BUILD_PIXEL(IPPU.XB[PPU.FixedColourRed], IPPU.XB[PPU.FixedColourGreen], IPPU.XB[PPU.FixedColourBlue]);
 
-		if (PPU.BGMode == 5 || PPU.BGMode == 6 || IPPU.PseudoHires ||
-			((Memory.FillRAM[0x2130] & 0x30) != 0x30 && (Memory.FillRAM[0x2130] & 2) && (Memory.FillRAM[0x2131] & 0x3f) && (Memory.FillRAM[0x212d] & 0x1f)))
-			// If hires (Mode 5/6 or pseudo-hires) or math is to be done
-			// involving the subscreen, then we need to render the subscreen...
+		// If hires (Mode 5/6 or pseudo-hires) or math is to be done
+		// involving the subscreen, then we need to render the subscreen...
+		const bool8 sub = PPU.BGMode == 5 || PPU.BGMode == 6 || IPPU.PseudoHires ||
+			((Memory.FillRAM[0x2130] & 0x30) != 0x30 && (Memory.FillRAM[0x2130] & 2) && (Memory.FillRAM[0x2131] & 0x3f) && (Memory.FillRAM[0x212d] & 0x1f));
+
+#ifdef PANDORY_DRAW_THREAD
+		PostDraw(sub);
+#else
+		if (sub)
 			RenderScreen(TRUE);
 
 		RenderScreen(FALSE);
+#endif
 	}
 	else
 	{
@@ -517,6 +633,10 @@ void S9xUpdateScreen (void)
 
 static void SetupOBJ (void)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync();
+	ObjGeneration++;
+#endif
 	int	SmallWidth, SmallHeight, LargeWidth, LargeHeight;
 
 	switch (PPU.OBJSizeSelect)
@@ -750,6 +870,13 @@ static void SetupOBJ (void)
 	IPPU.OBJChanged = FALSE;
 }
 
+#ifdef PANDORY_DRAW_THREAD // the drawing code works from the job's copies
+#define PPU  g_draw.ppu
+#define IPPU g_draw.ippu
+#define GFX  g_draw.gfx
+#define S9xInterlaceField() ((DREG(0x213f) & 0x80) >> 7)
+#endif
+
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC push_options
 #pragma GCC optimize ("no-tree-vrp")
@@ -900,7 +1027,11 @@ static void DrawBackground (int bg, uint8 Zh, uint8 Zl)
 			uint32	HOffset = LineData[Y].BG[bg].HOffset;
 			int		VirtAlign = ((Y2 + VOffset) & 7) >> (HiresInterlace ? 1 : 0);
 
+#ifdef PANDORY_DRAW_THREAD // lines past EndY are still being filled in by the emulation
+			for (Lines = 1; Lines < GFX.LinesPerTile - VirtAlign && Y + Lines <= GFX.EndY; Lines++)
+#else
 			for (Lines = 1; Lines < GFX.LinesPerTile - VirtAlign; Lines++)
+#endif
 			{
 				if ((VOffset != LineData[Y + Lines].BG[bg].VOffset) || (HOffset != LineData[Y + Lines].BG[bg].HOffset))
 					break;
@@ -1717,6 +1848,13 @@ static inline void DrawBackdrop (void)
 			GFX.DrawBackdropNomath(Offset, GFX.Clip[5].Left[clip], GFX.Clip[5].Right[clip]);
 	}
 }
+
+#ifdef PANDORY_DRAW_THREAD
+#undef PPU
+#undef IPPU
+#undef GFX
+#undef S9xInterlaceField
+#endif
 
 void S9xReRefresh (void)
 {

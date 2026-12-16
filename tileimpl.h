@@ -10,6 +10,15 @@
 #include "snes9x.h"
 #include "ppu.h"
 #include "tile.h"
+#ifdef PANDORY_DRAW_THREAD // the drawing code works from the job's copies
+#include "gfx.h"
+#include "ports/pandory/drawstate.h"
+#define PPU  g_draw.ppu
+#define IPPU g_draw.ippu
+#define GFX  g_draw.gfx
+#else
+#define DREG(address) Memory.FillRAM[address]
+#endif
 
 extern struct SLineMatrixData	LineMatrixData[240];
 
@@ -518,7 +527,7 @@ namespace TileImpl {
 		};
 		static uint8 Z1(int D, uint8 b) { return D + 7; }
 		static uint8 Z2(int D, uint8 b) { return D + 7; }
-		static uint8 DCMODE() { return Memory.FillRAM[0x2130] & 1; }
+		static uint8 DCMODE() { return DREG(0x2130) & 1; }
 	};
 	struct DrawMode7BG2_OP
 	{

@@ -1,0 +1,5 @@
+# Known, harmless: the audio statistics counters (g_au.underruns, loudest) are reset by the main thread once a second
+# while the audio callback counts them. They only feed the S9X_PROFILE line. Reported to the user, not changed.
+race:AudioCallback
+# System libraries (dbus/SDL internals), not ours
+deadlock:libdbus-1.so.3

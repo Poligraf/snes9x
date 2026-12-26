@@ -38,6 +38,22 @@ are under `PANDORY_DRAW_THREAD`; `make DRAWTHREAD=0` builds without them. The pi
 start (not released between frames). This has not been run on the device yet: a file named `nothread` next to the
 binary turns it off.
 
+### Tests for the drawing thread (run on the PC and under qemu; never on the device)
+
+All read the ROMs in place (`<roms>/*.sfc`); nothing is copied. Test hooks exist only with `PANDORY_TEST` (`S9X_TEST_HASH`, `S9X_TEST_KEYS`,
+`S9X_TEST_FRAMES`, `S9X_TEST_DRAW_DELAY_US`).
+
+    make -f host.mk -j8 SAN=none; make -f host.mk -j8 SAN=none DRAWTHREAD=0; make -f host.mk -j8 SAN=thread
+    tests/thread_equiv_host.sh <rom> 1500 300      # per-picture checksums: upstream path vs. drawing thread, thread slowed 300 us a job
+    tests/thread_tsan.sh <rom>                     # ThreadSanitizer, menu opened/closed with 1+2, normal exit (DELAY=300 slows the thread)
+    tests/thread_startstop.sh <rom> 60             # 60 start/stop runs must exit 0; one core (taskset -c 0) must give the same pictures
+    make TEST=1; make TEST=1 DRAWTHREAD=0; tests/thread_equiv.sh <rom> 1200   # the real ARM build + the device's SDL under qemu-arm
+    make -f host.mk SAN=none MUTANT=1              # S9xDrawSync() disabled: the equivalence and TSan tests must FAIL
+
+ThreadSanitizer cannot see a *stale state* bug (the emulation changes a table after a job was queued, the thread reads it later: the
+later hand-over looks like a synchronisation to TSan). Only the picture-checksum comparison with a slowed thread finds those. It found
+`brightness_cap` (Chrono Trigger's fade-in, picture 326), fixed by `S9xDrawSync()` in `S9xFixColourBrightness()`.
+
 ## Profile-guided build (not yet run for this version)
 
     sh ports/pandory/pgo.sh /opt/pandorydx /path/SDL-2.0.7/include /path/folder-of-sfc [frames]

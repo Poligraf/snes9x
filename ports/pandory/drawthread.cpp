@@ -2,6 +2,7 @@
 #include <pthread.h>
 #include <sched.h>
 #include <time.h>
+#include <stdlib.h>
 #include "snes9x.h"
 #include "ppu.h"
 #include "gfx.h"
@@ -30,6 +31,14 @@ uint64_t NowUs()
 
 void Draw(const SDrawJob &job)
 {
+#ifdef PANDORY_TEST // test builds only: S9X_TEST_DRAW_DELAY_US slows the drawing thread so that the emulation runs ahead of it
+	static const int delay_us = getenv("S9X_TEST_DRAW_DELAY_US") ? atoi(getenv("S9X_TEST_DRAW_DELAY_US")) : 0;
+	if (delay_us > 0 && running)
+	{
+		struct timespec d = {delay_us / 1000000, (delay_us % 1000000) * 1000L};
+		nanosleep(&d, NULL);
+	}
+#endif
 	const uint64_t t = NowUs();
 	S9xDrawExecute(job);
 	draw_us.fetch_add((uint32_t) (NowUs() - t), std::memory_order_relaxed);

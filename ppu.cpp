@@ -187,6 +187,9 @@ void S9xUpdateIRQPositions (bool initial)
 
 void S9xFixColourBrightness (void)
 {
+#ifdef PANDORY_DRAW_THREAD
+	S9xDrawSync(); // brightness_cap (colour add) and the colour tables are read by the drawing thread
+#endif
 	IPPU.XB = mul_brightness[PPU.Brightness];
 
 	for (int i = 0; i < 64; i++)

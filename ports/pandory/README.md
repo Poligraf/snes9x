@@ -64,9 +64,8 @@ All three give the same picture, sound and save state as the original code, fram
 * `gfx.cpp`: the two depth buffers (490 KB) were cleared at the start of each picture. Now only the lines about to be drawn are, on the
   drawing thread.
 
-A 65816 dynarec was looked at and not done: on the device the 65816 is 16-31 % of the emulation time (about 2 ms of a 16.6 ms frame),
-the rest is sound, drawing and, in some games, the SuperFX. Generated code would also have to keep snes9x's event timing (by estimate, roughly every
-eight instructions). `snesrecomp` is an offline translator for one game at a time with its own runtime and timing, so its output does not fit here.
+Where the time goes on the device: the 65816 takes 16-31 % of the emulation time (about 2 ms of a 16.6 ms frame), the rest is sound, drawing
+and, in some games, the SuperFX. A dynarec for the 65816 would therefore gain little.
 
 ### Measuring and comparing
 
@@ -74,7 +73,7 @@ eight instructions). `snesrecomp` is an offline translator for one game at a tim
     S9X_BENCH_THREAD=1 ./bench "<game>.sfc" 600 200            # ms a frame, with the drawing thread as in the game (no screen, no sound)
     S9X_BENCH_HASH=<file> ./bench "<game>.sfc" 700             # checksums of picture, sound and machine state: two builds must write the same file
     S9X_SAMPLE=<file> ./bench ...; python3 tests/samples.py <bench> <file> <addr2line>; python3 tests/sample_parts.py <build folder> <bench> <file>
-    python3 tests/roms/mkirq.py irqtest.sfc                    # our own test ROM: masked and pending interrupts, NMI, WAI, layers, sprites, colour maths
+    python3 tests/roms/mkirq.py irqtest.sfc                    # a test ROM without game data: masked and pending interrupts, NMI, WAI, layers, sprites, colour maths
     sh tests/smp_timer_test.sh                                 # the timers against the original code, and two mutants that must fail
 
 ## Profile-guided build (what the release uses)

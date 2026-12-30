@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mkirq.py OUT.sfc: our own test ROM for interrupts: H/V timer interrupts that arrive while masked (SEI, REP/SEP, PLP), NMI, WAI, and
+"""mkirq.py OUT.sfc: a test ROM without game data for interrupts: H/V timer interrupts that arrive while masked (SEI, REP/SEP, PLP), NMI, WAI, and
 a handler that changes the background colour, so that the picture shows when each interrupt was taken."""
 import sys
 code = bytearray(); labels = {}; fix = []

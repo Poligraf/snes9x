@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mkcpu.py OUT.sfc: a LoROM of our own (no game data): a loop shaped like a game's object update, screen off, sound CPU idle.
+"""mkcpu.py OUT.sfc: a LoROM without game data: a loop shaped like a game's object update, screen off, sound CPU idle.
 What the emulator spends on it is the 65816 interpreter and little else. Counts finished passes at $7E:0010 (32 bit)."""
 import sys
 code = bytearray(); labels = {}; fix = []

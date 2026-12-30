@@ -4,6 +4,8 @@
    For further information, consult the LICENSE file in the root directory.
 \*****************************************************************************/
 
+#include <cstddef>
+#include <cstring>
 #include "snes9x.h"
 #include "memmap.h"
 #include "cpuops.h"
@@ -18,6 +20,19 @@
 #endif
 
 static inline void S9xReschedule (void);
+
+#if defined(PANDORY_FAST_CORE) && !defined(DEBUGGER)
+// Is there anything to do before the next instruction? The full checks in S9xMainLoop, folded into one test.
+static_assert(offsetof(SCPUState, NMIPending) % 4 == 0 && offsetof(SCPUState, IRQLine) == offsetof(SCPUState, NMIPending) + 1 &&
+              offsetof(SCPUState, IRQExternal) == offsetof(SCPUState, NMIPending) + 2 &&
+              offsetof(SCPUState, WaitingForInterrupt) == offsetof(SCPUState, NMIPending) + 3, "read as one word");
+static inline bool NothingPending (void)
+{
+	uint32	flags;
+	memcpy(&flags, __builtin_assume_aligned(&CPU.NMIPending, 4), 4);
+	return (!(flags | (uint32) Timings.IRQFlagChanging | (CPU.Flags & SCAN_KEYS_FLAG)) && CPU.Cycles < Timings.NextIRQTimer);
+}
+#endif
 
 void S9xMainLoop (void)
 {
@@ -44,6 +59,11 @@ void S9xMainLoop (void)
 
 	for (;;)
 	{
+	#if defined(PANDORY_FAST_CORE) && !defined(DEBUGGER)
+		if (__builtin_expect(NothingPending(), 1))
+			goto execute;
+	#endif
+
 		if (CPU.NMIPending)
 		{
 			#ifdef DEBUGGER
@@ -143,6 +163,9 @@ void S9xMainLoop (void)
 		}
 		else
 		{
+		#if defined(PANDORY_FAST_CORE) && !defined(DEBUGGER)
+		execute:
+		#endif
 			uint8				Op;
 			struct	SOpcodes	*Opcodes;
 
@@ -167,7 +190,11 @@ void S9xMainLoop (void)
 				Opcodes = S9xOpcodesSlow;
 			}
 
-			if ((Registers.PCw & MEMMAP_MASK) + ICPU.S9xOpLengths[Op] >= MEMMAP_BLOCK_SIZE)
+			if (
+			#ifdef PANDORY_FAST_CORE
+				(Registers.PCw & MEMMAP_MASK) + 4 >= MEMMAP_BLOCK_SIZE &&	// no instruction is longer
+			#endif
+				(Registers.PCw & MEMMAP_MASK) + ICPU.S9xOpLengths[Op] >= MEMMAP_BLOCK_SIZE)
 			{
 				uint8	*oldPCBase = CPU.PCBase;
 

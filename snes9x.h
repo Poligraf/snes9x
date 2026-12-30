@@ -125,11 +125,12 @@ struct SCPUState
 	int32	PrevCycles;
 	int32	V_Counter;
 	uint8	*PCBase;
-	bool8	NMIPending;
+	bool8	NMIPending;				// S9xMainLoop reads these four as one word: keep them together
 	bool8	IRQLine;
+	bool8	IRQExternal;
+	bool8	WaitingForInterrupt;
 	bool8	IRQTransition;
 	bool8	IRQLastState;
-	bool8	IRQExternal;
 	int32	IRQPending;
 	int32	MemSpeed;
 	int32	MemSpeedx2;
@@ -142,7 +143,6 @@ struct SCPUState
 	int32	CurrentDMAorHDMAChannel;
 	uint8	WhichEvent;
 	int32	NextEvent;
-	bool8	WaitingForInterrupt;
 	uint32	AutoSaveTimer;
 	bool8	SRAMModified;
 };

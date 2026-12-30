@@ -81,14 +81,24 @@ public:
 
     inline void tick();
     inline void tick(unsigned clocks);
+    inline void advance(unsigned clocks);
   };
 
   Timer<128> timer0;
   Timer<128> timer1;
   Timer< 16> timer2;
+  // PANDORY_FAST_CORE: clocks the timers have not been given yet. A game can only notice a timer through $F1 and $FA-$FF,
+  // so they are brought up to date there (and for save states) instead of on every clock.
+  unsigned timer_clocks;
+  void sync_timers();
 
+#ifdef PANDORY_FAST_CORE
+  alwaysinline void tick();
+  alwaysinline void tick(unsigned clocks);
+#else
   inline void tick();
   inline void tick(unsigned clocks);
+#endif
   alwaysinline void op_io();
   alwaysinline void op_io(unsigned clocks);
   debugvirtual alwaysinline uint8 op_read(uint16 addr);

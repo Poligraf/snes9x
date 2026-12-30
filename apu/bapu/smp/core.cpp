@@ -1,16 +1,24 @@
 void SMP::tick() {
+#ifdef PANDORY_FAST_CORE
+  timer_clocks++;
+#else
   timer0.tick();
   timer1.tick();
   timer2.tick();
+#endif
 
   clock++;
   dsp.clock++;
 }
 
 void SMP::tick(unsigned clocks) {
+#ifdef PANDORY_FAST_CORE
+  timer_clocks += clocks;
+#else
   timer0.tick(clocks);
   timer1.tick(clocks);
   timer2.tick(clocks);
+#endif
 
   clock += clocks;
   dsp.clock += clocks;

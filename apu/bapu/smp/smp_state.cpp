@@ -71,6 +71,7 @@ void SMP::save_spc (uint8 *block) {
 
 
 void SMP::save_state(uint8 **block) {
+  sync_timers();
   uint8 *ptr = *block;
   memcpy(ptr, apuram, 64 * 1024);
   ptr += 64 * 1024;
@@ -133,6 +134,7 @@ void SMP::save_state(uint8 **block) {
 }
 
 void SMP::load_state(uint8 **block) {
+  timer_clocks = 0;
   uint8 *ptr = *block;
   memcpy(apuram, ptr, 64 * 1024);
   ptr += 64 * 1024;

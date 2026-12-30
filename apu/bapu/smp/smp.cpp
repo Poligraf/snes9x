@@ -23,6 +23,7 @@ SMP smp;
 
 void SMP::enter() {
   while(clock < 0) op_step();
+  if(timer_clocks >> 24) sync_timers();  // never let it overflow
 }
 
 void SMP::power() {
@@ -59,6 +60,7 @@ void SMP::reset() {
   status.ram00f9 = 0x00;
 
   //timers
+  timer_clocks = 0;
   timer0.enable = timer1.enable = timer2.enable = false;
   timer0.stage1_ticks = timer1.stage1_ticks = timer2.stage1_ticks = 0;
   timer0.stage2_ticks = timer1.stage2_ticks = timer2.stage2_ticks = 0;

@@ -7,6 +7,7 @@ void SMP::port_write(unsigned addr, unsigned data) {
 }
 
 unsigned SMP::mmio_read(unsigned addr) {
+  if(addr >= 0xfd) sync_timers();
   switch(addr) {
 
   case 0xf2:
@@ -51,6 +52,7 @@ unsigned SMP::mmio_read(unsigned addr) {
 }
 
 void SMP::mmio_write(unsigned addr, unsigned data) {
+  if(addr == 0xf1 || addr >= 0xfa) sync_timers();
   switch(addr) {
 
   case 0xf1:

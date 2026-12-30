@@ -420,6 +420,7 @@ void S9xAPULoadBlarggState(uint8 *oldblock)
         copier.extra();
     }
     // construct timers out of available parts from blargg smp
+    SNES::smp.timer_clocks = 0;
     SNES::smp.timer0.enable = regs[1] >> 0 & 1;        // regs[1] = CONTROL
     SNES::smp.timer0.target = IF_0_THEN_256(regs[10]); // regs[10+i] = TiTARGET
     // blargg counts time, get ticks through timer frequency

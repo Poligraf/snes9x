@@ -195,8 +195,10 @@ void S9xStartScreenRefresh (void)
 		PPU.RecomputeClipWindows = TRUE;
 		IPPU.PreviousLine = IPPU.CurrentLine = 0;
 
+	#ifndef PANDORY_FAST_CORE // else ClearDepth, just before the lines are drawn
 		memset(GFX.ZBuffer, 0, GFX.ScreenSize);
 		memset(GFX.SubZBuffer, 0, GFX.ScreenSize);
+	#endif
 	}
 
 	if (++IPPU.FrameCount == (uint32)Memory.ROMFramesPerSecond)
@@ -337,6 +339,23 @@ void RenderLine (uint8 C)
 #define IPPU g_draw.ippu
 #define GFX  g_draw.gfx
 #define S9xInterlaceField() ((DREG(0x213f) & 0x80) >> 7)
+#endif
+
+#ifdef PANDORY_FAST_CORE
+// The depth buffers are cleared for the lines about to be drawn (each line is drawn once a picture), not whole at the start of
+// the picture: 490 KB a picture, more than the Pandory's L2 cache, for the 115 KB that an ordinary game uses.
+static void ClearDepth (void)
+{
+	const uint32	width = IPPU.DoubleWidthPixels ? SNES_WIDTH << 1 : SNES_WIDTH;
+
+	for (uint32 y = GFX.StartY; y <= GFX.EndY; y++)
+	{
+		memset(GFX.ZBuffer + y * GFX.PPL, 0, width);
+		memset(GFX.SubZBuffer + y * GFX.PPL, 0, width);
+	}
+}
+#else
+static inline void ClearDepth (void) {}
 #endif
 
 static inline void RenderScreen (bool8 sub)
@@ -535,6 +554,8 @@ void S9xDrawExecute (const SDrawJob &job)
 		memcpy(g_draw.gfx.OBJLines, GFX.OBJLines, sizeof(GFX.OBJLines));
 	}
 
+	ClearDepth();
+
 	if (job.Sub)
 		RenderScreen(TRUE);
 
@@ -609,6 +630,8 @@ void S9xUpdateScreen (void)
 #ifdef PANDORY_DRAW_THREAD
 		PostDraw(sub);
 #else
+		ClearDepth();
+
 		if (sub)
 			RenderScreen(TRUE);
 

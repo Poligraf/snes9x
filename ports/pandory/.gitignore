@@ -9,3 +9,4 @@ controls.ini
 snes9x.ini
 saves/
 build-host-*/
+build-*/

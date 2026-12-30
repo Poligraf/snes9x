@@ -54,8 +54,32 @@ ThreadSanitizer cannot see a *stale state* bug (the emulation changes a table af
 later hand-over looks like a synchronisation to TSan). Only the picture-checksum comparison with a slowed thread finds those. It found
 `brightness_cap` (Chrono Trigger's fade-in, picture 326), fixed by `S9xDrawSync()` in `S9xFixColourBrightness()`.
 
-## Profile-guided build (not yet run for this version)
+## Speed-ups in the core (`PANDORY_FAST_CORE`, on by default; `make FASTCORE=0` builds without)
 
-    sh ports/pandory/pgo.sh /opt/pandorydx /path/SDL-2.0.7/include /path/folder-of-sfc [frames]
+All three give the same picture, sound and save state as the original code, frame for frame.
 
-Needs `qemu-arm`. Output: `build-pgo/snes9x`. Only the core objects are tuned.
+* `cpuexec.cpp`: the dozen checks before each 65816 instruction are one test of "is anything pending".
+* `apu/bapu/smp`: the sound CPU's three timers were stepped on every clock. A game can only notice them through $F1 and $FA-$FF, so
+  the clocks are counted and the timers brought up to date there (and for save states).
+* `gfx.cpp`: the two depth buffers (490 KB) were cleared at the start of each picture. Now only the lines about to be drawn are, on the
+  drawing thread.
+
+A 65816 dynarec was looked at and not done: on the device the 65816 is 16-31 % of the emulation time (about 2 ms of a 16.6 ms frame),
+the rest is sound, drawing and, in some games, the SuperFX. Generated code would also have to keep snes9x's event timing (by estimate, roughly every
+eight instructions). `snesrecomp` is an offline translator for one game at a time with its own runtime and timing, so its output does not fit here.
+
+### Measuring and comparing
+
+    make bench SAMPLER=1; make bench SAMPLER=1 FASTCORE=0      # build-sample/bench, build-sample-oldcore/bench: the core without SDL
+    S9X_BENCH_THREAD=1 ./bench "<game>.sfc" 600 200            # ms a frame, with the drawing thread as in the game (no screen, no sound)
+    S9X_BENCH_HASH=<file> ./bench "<game>.sfc" 700             # checksums of picture, sound and machine state: two builds must write the same file
+    S9X_SAMPLE=<file> ./bench ...; python3 tests/samples.py <bench> <file> <addr2line>; python3 tests/sample_parts.py <build folder> <bench> <file>
+    python3 tests/roms/mkirq.py irqtest.sfc                    # our own test ROM: masked and pending interrupts, NMI, WAI, layers, sprites, colour maths
+    sh tests/smp_timer_test.sh                                 # the timers against the original code, and two mutants that must fail
+
+## Profile-guided build (what the release uses)
+
+    sh pgo.sh train                      # then run build-pgo/bench on a few games on the device, see the head of pgo.sh
+    sh pgo.sh use <counters.tgz>         # build-pgo/snes9x
+
+The counters (`*.gcda`) fit only the source they were made from: train again after changing the core. They are not in the repository.

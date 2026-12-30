@@ -1,20 +1,21 @@
 #!/bin/sh
-# Profile-guided build: instrument the core, run ROMs under qemu-arm, rebuild with the counts. Output: build-pgo/snes9x
-# usage: sh pgo.sh <pandorydx-toolchain> <SDL-2.0.7/include> <folder of .sfc files to train with> [frames each]
+# Profile-guided build of the core: train an instrumented core on games, rebuild with the counts. Output: build-pgo/snes9x
+#   sh pgo.sh train                     build-pgo/bench, the core that counts. Run it on the cabinet or under qemu-arm, a few games, 600 frames each:
+#                                         GCOV_PREFIX=<folder> GCOV_PREFIX_STRIP=<path parts before apu/> ./bench "<game>.sfc" 600
+#   sh pgo.sh use <folder or .tgz>      the release build, with the counters that the training wrote (*.gcda)
+# The counters say how often each line of the emulator ran; they hold nothing of a game. They fit only the source they were made from.
+# Keep the folder name build-pgo: GCC finds the targets of indirect calls by the object's name, so a build elsewhere loses part of the profile.
 set -e
-cd "$(dirname "$0")"
-SDK=$1; SDL_INC=$2; ROMS=$(cd "$3" && pwd); FRAMES=${4:-300}
-M="make -j$(nproc) PGO=gen TEST=1 SDK=$SDK SDL_INC=$SDL_INC"
-rm -rf build-pgo; $M
-BIN=$(pwd)/build-pgo/snes9x
-W=$(mktemp -d); mkdir "$W/sysroot"; ln -s "$SDK/libraries_from_pandoradx" "$W/sysroot/lib"
-find "$ROMS" -name '*.sfc' | sort | W="$W" BIN="$BIN" SDK="$SDK" FRAMES="$FRAMES" xargs -d '\n' -P"$(nproc)" -I{} sh -c '
-    d=$(mktemp -d "$W/run.XXXXXX"); cd "$d"
-    S9X_FRAMESKIP=0 S9X_TEST_FRAMES=$FRAMES SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=disk SDL_DISKAUDIOFILE=/dev/null \
-      timeout 600 qemu-arm -L "$W/sysroot" -E LD_LIBRARY_PATH="$SDK/libraries_from_pandoradx" "$BIN" "$1" >log 2>&1 \
-      && echo ok >>"$W/ok" || echo "$1" >>"$W/failed"
-' sh {}
-echo "trained: $(wc -l < "$W/ok") ok, $(cat "$W/failed" 2>/dev/null | wc -l) failed"; cat "$W/failed" 2>/dev/null || true
-rm -rf "$W"
-find build-pgo -name '*.o' -delete; rm -f build-pgo/snes9x build-pgo/snes9x.unstripped
-make -j"$(nproc)" PGO=use SDK="$SDK" SDL_INC="$SDL_INC"
+cd "$(dirname "$0")"; J="nice make -j${JOBS:-6}"
+# GCC 6 compiles what the training never reached for size. So the counters of the extra chips and of the tile drawing (one routine for each
+# kind of colour maths) are left out: those parts are built as usual, and a game nobody trained with is not slower for it.
+LEAVE='tile[^/]*|clip|sa1|sa1cpu|c4|c4emu|dsp[1-4]?|obc1|sdd1|sdd1emu|seta[0-9]*|spc7110|srtc|bsx|msu1'
+rm -rf build-pgo; mkdir build-pgo
+case "$1" in
+train) $J PGO=gen bench ;;
+use) if [ -d "$2" ]; then cp -r "$2"/. build-pgo/; else tar xzf "$2" -C build-pgo; fi
+     find build-pgo -name '*.gcda' | grep -E "/($LEAVE)\.gcda$" | while read -r F; do rm -f "$F"; done
+     [ -f build-pgo/cpuops.gcda ] && [ -f build-pgo/apu/bapu/smp/smp.gcda ] || { echo "no counters where they are expected (GCOV_PREFIX_STRIP?)"; exit 1; }
+     $J PGO=use ;;
+*) sed -n '2,7p' "$0"; exit 2 ;;
+esac

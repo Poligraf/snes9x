@@ -20,6 +20,7 @@ CONTROLS                    Player 1        Player 2
   Turn that off with "Hold Start = Select" in the menu if a game needs Start held down.
   In the menus: button 1 or 3 chooses, button 2 goes back.
   To leave: menu, then "Quit".
+  Or hold Start (1) and press button 4.
   Start reaches the game when you let go of it.
   Two players pressing Start at the same moment opens the menu.
   Other layout: edit controls.ini (made on the first start).

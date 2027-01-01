@@ -979,6 +979,11 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "key: scancode %d (%s)%s\n", sc, SDL_GetScancodeName(sc), bound ? ", the game's" : "");
                 keys_logged++;
             }
+            // hold Start and press button 4: quit, as in RetroArch and the other emulators (USB pads: Back + Start)
+            if (sc == SDL_SCANCODE_D && !e.key.repeat && down[SDL_SCANCODE_1]) {
+                running = false;
+                break;
+            }
             // 1+2 chord
             const bool is_one = sc == g_key[0][RETRO_DEVICE_ID_JOYPAD_START];
             const bool is_two = sc == g_key[1][RETRO_DEVICE_ID_JOYPAD_START];

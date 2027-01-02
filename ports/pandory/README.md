@@ -28,7 +28,7 @@ behaviour is the same.
 | 1 / 2 | Start (P1 Start also menu on 1+2) | Start |
 | I / 9 | Select | Select |
 
-Menu: buttons 1 or 3 (A or C) choose, button 2 (B) goes back, 1+2 opens and closes it, and the menu has a Quit item. `controls.ini` overrides the keys.
+Menu: buttons 1 or 3 (A or C) choose, button 2 (B) goes back, Select + Start or 1+2 opens and closes it, and the menu has a Quit item. Select (or Start 1) held + button 4 quits. `controls.ini` overrides the keys.
 
 ## Drawing on a second core
 

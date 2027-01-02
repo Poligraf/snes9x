@@ -870,7 +870,7 @@ void DrawMenu() {
         }
         if (g_menu.games.empty()) DrawText(f, 16, 70, "Put games in the roms_sfc folder", white);
     }
-    DrawText(f, 16, 216, g_menu.note.empty() ? std::string("1 or 3: choose  2: back  1+2: menu") : g_menu.note, grey);
+    DrawText(f, 16, 216, g_menu.note.empty() ? std::string("1/3: choose  2: back  Select+4: quit") : g_menu.note, grey);
     Submit();
 }
 
@@ -979,16 +979,19 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "key: scancode %d (%s)%s\n", sc, SDL_GetScancodeName(sc), bound ? ", the game's" : "");
                 keys_logged++;
             }
-            // hold Start and press button 4: quit, as in RetroArch and the other emulators (USB pads: Back + Start)
-            if (sc == SDL_SCANCODE_D && !e.key.repeat && down[SDL_SCANCODE_1]) {
+            // hold Select or Start and press button 4: quit, as in the other emulators
+            if (!e.key.repeat && ((sc == SDL_SCANCODE_D && (down[SDL_SCANCODE_1] || down[SDL_SCANCODE_I])) ||
+                                  (sc == SDL_SCANCODE_N && down[SDL_SCANCODE_9]))) {
                 running = false;
                 break;
             }
-            // 1+2 chord
+            // the menu: Select + Start of one player, or 1+2
             const bool is_one = sc == g_key[0][RETRO_DEVICE_ID_JOYPAD_START];
             const bool is_two = sc == g_key[1][RETRO_DEVICE_ID_JOYPAD_START];
-            const bool other = is_one ? down[g_key[1][RETRO_DEVICE_ID_JOYPAD_START]] : down[g_key[0][RETRO_DEVICE_ID_JOYPAD_START]];
-            const bool chord = pandory::ChordDown(is_one || is_two, e.key.repeat != 0, other, chord_latched);
+            const bool one = down[g_key[0][RETRO_DEVICE_ID_JOYPAD_START]], two = down[g_key[1][RETRO_DEVICE_ID_JOYPAD_START]];
+            const bool sel_start = (sc == SDL_SCANCODE_I && one) || (sc == SDL_SCANCODE_9 && two);
+            const bool other = sel_start || (is_one ? two || down[SDL_SCANCODE_I] : one || down[SDL_SCANCODE_9]);
+            const bool chord = pandory::ChordDown(is_one || is_two || sel_start, e.key.repeat != 0, other, chord_latched);
             if (chord || sc == SDL_SCANCODE_F1) {
                 start[0].Cancel();
                 start[1].Cancel();

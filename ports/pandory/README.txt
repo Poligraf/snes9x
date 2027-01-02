@@ -15,12 +15,14 @@ CONTROLS                    Player 1        Player 2
   Buttons 5, 6 (SNES L, R)  E, F            O, P
   Start                     1               2
   Select                    I or 5          9 or 6
-  Menu                      1 and 2 together
+  Menu                      Select (I) + Start      Select (9) + Start     (or 1 and 2 together)
+  Quit                      hold Select (I), then button 4 (player 2: 9, then N)
   No Select button? Tap Start for Start, HOLD Start (over half a second) for Select.
   Turn that off with "Hold Start = Select" in the menu if a game needs Start held down.
   In the menus: button 1 or 3 chooses, button 2 goes back.
-  To leave: menu, then "Quit".
-  Or hold Start (1) and press button 4.
+  To leave: menu, then "Quit", or hold Select or Start (1) and press button 4.
+  USB pad (game chosen with it in EmulationStation):
+  Xbox button or Back + Start = menu, Back + button 4 (Y) = quit.
   Start reaches the game when you let go of it.
   Two players pressing Start at the same moment opens the menu.
   Other layout: edit controls.ini (made on the first start).
